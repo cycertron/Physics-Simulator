@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thermal Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a physics lab instrument shown to a class
+   IDEA a lab bench apparatus: a gas chamber with a yellow piston, gauges beside it
+   PICTURE the live chamber of colliding disks, drawn large, coloured by speed
+   COLOUR white ground, black ink, concrete planes, safety-yellow piston; blue to orange for speed
+   TYPE Hanken Grotesk 500 display + Hanken Grotesk text
+   LAYOUT laptop: chamber left 60%, gauges and histogram right; phone: title, chamber, controls, gauges */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededeb);--mute:light-dark(#5e5e5a,#a3a39e);--plane:light-dark(#e6e6e2,#262624);--edge:light-dark(#c9c9c4,#3a3a37);--yel:#ffe600;--slow:light-dark(#257de0,#338ced);--fast:light-dark(#f47230,#e76624);--teo:light-dark(#111111,#ededeb)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1340px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(32px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.grid{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+.chamber{position:relative;aspect-ratio:2/1;background:var(--plane);border-radius:4px}
+.chamber canvas{position:absolute;inset:0;width:100%;height:100%}
+.state{position:absolute;left:10px;bottom:8px;background:var(--bg);padding:2px 8px;border-radius:3px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.panel{display:flex;flex-direction:column;gap:14px}
+.gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);border-radius:4px;overflow:hidden}
+.g{background:var(--bg);padding:10px 12px}
+.g b{display:block;font-size:24px;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g span{font-size:13px;color:var(--mute)}
+.g.key{background:var(--plane)}
+.hist{position:relative;height:170px;border:1px solid var(--edge);border-radius:4px}
+.hist canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:13px;color:var(--mute);margin:4px 0 0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;margin-top:20px}
+label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-size:14px}
+label output{font-variant-numeric:tabular-nums;min-width:4ch;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{font:500 14px "Hanken Grotesk",system-ui,sans-serif;padding:10px 14px;min-height:44px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:3px;cursor:pointer}
+button:hover{background:var(--plane)}
+button.on{background:var(--yel);color:#111;border-color:#111}
+button:focus-visible{outline:2px solid var(--slow);outline-offset:2px}
+.results{margin-top:28px;border-top:1px solid var(--edge);padding-top:18px}
+.results h2{font-weight:500;font-size:22px;margin:0 0 10px;letter-spacing:-.01em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--edge);vertical-align:top}
+th{font-weight:500;color:var(--mute)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.g b{font-size:20px}}
+</style>
+
+<div class="band">
+  <h1>Thermal Lab</h1>
+  <p class="lede">Hundreds of hard disks colliding elastically. Nothing statistical is programmed in, yet pressure, temperature, entropy and the Maxwell–Boltzmann distribution emerge. Same algorithm as the C++ engine in the project.</p>
+
+  <div class="grid">
+    <div>
+      <div class="chamber" id="chamber"><canvas id="cv"></canvas><div class="state" id="state"></div></div>
+      <div class="btns">
+        <button id="play">Pause</button>
+        <button id="reset">Reset</button>
+        <button data-p="maxwell" class="on">Equilibrium</button>
+        <button data-p="same">All same speed</button>
+        <button data-p="half">Free expansion</button>
+        <button id="heat">Heat ×1.2</button>
+        <button id="cool">Cool ×0.8</button>
+      </div>
+      <div class="controls">
+        <label>Particles N <input type="range" id="N" min="50" max="1200" step="10" value="500"><output id="No"></output></label>
+        <label>Disk radius r <input type="range" id="R" min="0.5" max="3" step="0.1" value="1.2"><output id="Ro"></output></label>
+        <label>Initial kT <input type="range" id="T" min="0.2" max="4" step="0.1" value="1"><output id="To"></output></label>
+        <label>Piston speed <input type="range" id="U" min="-0.8" max="0.8" step="0.05" value="0"><output id="Uo"></output></label>
+        <label>Sim speed <input type="range" id="S" min="1" max="20" step="1" value="5"><output id="So"></output></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="gauges">
+        <div class="g key"><span>Pressure, measured</span><b id="gP">–</b></div>
+        <div class="g key"><span>Z = PA / NkT</span><b id="gZ">–</b></div>
+        <div class="g"><span>Ideal gas NkT/A</span><b id="gPi">–</b></div>
+        <div class="g"><span>Hard-disk EOS</span><b id="gPh">–</b></div>
+        <div class="g"><span>Temperature kT</span><b id="gT">–</b></div>
+        <div class="g"><span>Packing fraction η</span><b id="gE">–</b></div>
+        <div class="g"><span>Entropy S/Nk (8×4 cells)</span><b id="gS">–</b></div>
+        <div class="g"><span>Work by piston</span><b id="gW">–</b></div>
+      </div>
+      <div>
+        <div class="hist"><canvas id="hv"></canvas></div>
+        <p class="cap">Speed histogram (bars) against 2D Maxwell–Boltzmann f(v) = (v/kT) e<sup>−v²/2kT</sup> (line). Pressure is a running average since the last change.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="results">
+    <h2>What the full C++ experiments found</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Experiment</th><th>Simulation</th><th>Theory</th></tr></thead>
+      <tbody>
+        <tr><td>Pressure slope dP/dkT, η = 0.04</td><td class="n">0.013814</td><td class="n">0.013843 (ideal 0.012754)</td></tr>
+        <tr><td>Entropy gain, free expansion</td><td class="n">0.686 k per particle</td><td class="n">ln 2 = 0.693</td></tr>
+        <tr><td>Final T, slow adiabatic compression</td><td class="n">4.507</td><td class="n">4.517</td></tr>
+        <tr><td>Velocity entropy after relaxation</td><td class="n">2.818</td><td class="n">2.808</td></tr>
+        <tr><td>Energy error after 150,000 collisions</td><td class="n">2 × 10⁻¹⁵</td><td class="n">0</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), hv = $('hv'), ch = $('chamber');
+const BOXH = 160;                 // chamber height in disk-radius units
+let N, R, LX, LX0, px, py, vx, vy, U = 0, t = 0, imp = 0, pt = 0, pSum = 0, pN = 0, work = 0, running = true, preset = 'maxwell';
+let speeds = [];
+
+function rng(seed){ let s = seed % 2147483647; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+
+function build(){
+  N = +$('N').value; R = +$('R').value; const kT = +$('T').value;
+  LX0 = LX = BOXH * 1.6; U = 0; $('U').value = 0; t = 0; imp = 0; pt = 0; pSum = 0; pN = 0; work = 0; speeds = [];
+  px = new Float64Array(N); py = new Float64Array(N); vx = new Float64Array(N); vy = new Float64Array(N);
+  const r = rng(Date.now() % 100000 + 7), fill = preset === 'half' ? 0.5 : 1;
+  const W = (LX - 2*R) * fill, H = BOXH - 2*R, sp = 2.05 * R;
+  let nx = Math.max(1, Math.floor(W / sp)), ny = Math.max(1, Math.floor(H / sp));
+  while (nx * ny < N) { N -= 10; $('N').value = N; }
+  const sites = [...Array(nx*ny).keys()];
+  for (let i = sites.length - 1; i > 0; i--) { const j = Math.floor(r() * (i+1)); [sites[i], sites[j]] = [sites[j], sites[i]]; }
+  const dx = W/nx, dy = H/ny, jx = Math.max(0, dx - 2*R), jy = Math.max(0, dy - 2*R);
+  for (let i = 0; i < N; i++) {
+    const s = sites[i];
+    px[i] = R + (s % nx + .5) * dx + (r() - .5) * jx;
+    py[i] = R + (Math.floor(s / nx) + .5) * dy + (r() - .5) * jy;
+    if (preset === 'same') { const a = r() * 2 * Math.PI, v = Math.sqrt(2*kT); vx[i] = v*Math.cos(a); vy[i] = v*Math.sin(a); }
+    else { const g = () => Math.sqrt(-2*Math.log(r() + 1e-12)) * Math.cos(2*Math.PI*r()); vx[i] = g()*Math.sqrt(kT); vy[i] = g()*Math.sqrt(kT); }
+  }
+  let mx = 0, my = 0; for (let i = 0; i < N; i++) { mx += vx[i]; my += vy[i]; }
+  for (let i = 0; i < N; i++) { vx[i] -= mx/N; vy[i] -= my/N; }
+  setT(kT); labels();
+}
+const KE = () => { let e = 0; for (let i = 0; i < N; i++) e += vx[i]*vx[i] + vy[i]*vy[i]; return e/2; };
+const temp = () => KE() / N;
+function setT(k){ const s = Math.sqrt(k / temp()); for (let i = 0; i < N; i++) { vx[i] *= s; vy[i] *= s; } }
+const area = () => (LX - 2*R) * (BOXH - 2*R);
+const hend = e => (1 + e*e/8) / ((1 - e)**2);
+
+let head, next;
+function step(dt){
+  for (let i = 0; i < N; i++) { px[i] += vx[i]*dt; py[i] += vy[i]*dt; }
+  LX += U * dt;
+  if (LX < LX0 * 0.35 || LX > LX0 * 1.25) { U = 0; $('U').value = 0; labels(); }
+  const xh = LX - R, yh = BOXH - R;
+  for (let i = 0; i < N; i++) {
+    if (px[i] < R) { px[i] = 2*R - px[i]; imp += 2*Math.abs(vx[i]); vx[i] = Math.abs(vx[i]); }
+    else if (px[i] > xh) { px[i] = 2*xh - px[i]; if (vx[i] - U > 0) { const nv = 2*U - vx[i]; imp += vx[i] - nv; work += (nv*nv - vx[i]*vx[i])/2; vx[i] = nv; } }
+    if (py[i] < R) { py[i] = 2*R - py[i]; imp += 2*Math.abs(vy[i]); vy[i] = Math.abs(vy[i]); }
+    else if (py[i] > yh) { py[i] = 2*yh - py[i]; imp += 2*Math.abs(vy[i]); vy[i] = -Math.abs(vy[i]); }
+  }
+  pt += 2 * ((LX - 2*R) + (BOXH - 2*R)) * dt;
+  // cell list collisions: same algorithm as thermal/gas.cpp
+  const d = 2*R, d2 = d*d, ncx = Math.max(1, Math.floor(LX/d)), ncy = Math.max(1, Math.floor(BOXH/d)), cw = LX/ncx, chh = BOXH/ncy;
+  if (!head || head.length < ncx*ncy) head = new Int32Array(ncx*ncy);
+  if (!next || next.length < N) next = new Int32Array(N);
+  head.fill(-1, 0, ncx*ncy);
+  for (let i = 0; i < N; i++) {
+    const cx = Math.min(ncx-1, Math.max(0, Math.floor(px[i]/cw))), cy = Math.min(ncy-1, Math.max(0, Math.floor(py[i]/chh)));
+    const c = cy*ncx + cx; next[i] = head[c]; head[c] = i;
+  }
+  const nb = [[0,0],[1,0],[-1,1],[0,1],[1,1]];
+  for (let cy = 0; cy < ncy; cy++) for (let cx = 0; cx < ncx; cx++) for (const [ox, oy] of nb) {
+    const X = cx+ox, Y = cy+oy; if (X < 0 || X >= ncx || Y >= ncy) continue;
+    const c1 = cy*ncx+cx, c2 = Y*ncx+X;
+    for (let i = head[c1]; i !== -1; i = next[i]) for (let j = c1 === c2 ? next[i] : head[c2]; j !== -1; j = next[j]) {
+      const rx = px[j]-px[i], ry = py[j]-py[i], q = rx*rx + ry*ry;
+      if (q >= d2 || q === 0) continue;
+      const dist = Math.sqrt(q), nx = rx/dist, ny = ry/dist, vn = (vx[i]-vx[j])*nx + (vy[i]-vy[j])*ny;
+      if (vn > 0) { vx[i] -= vn*nx; vy[i] -= vn*ny; vx[j] += vn*nx; vy[j] += vn*ny; }
+      const p = (d - dist)/2; px[i] -= p*nx; py[i] -= p*ny; px[j] += p*nx; py[j] += p*ny;
+    }
+  }
+  t += dt;
+}
+
+function entropy(){
+  const c = new Array(32).fill(0);
+  for (let i = 0; i < N; i++) c[Math.min(3, Math.floor(py[i]/BOXH*4))*8 + Math.min(7, Math.max(0, Math.floor(px[i]/LX*8)))]++;
+  return c.reduce((s, k) => k ? s - k/N*Math.log(k/N) : s, 0);
+}
+
+function col(name){ const p = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const e = document.createElement('i'); e.style.color = p; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }
+let C = {};
+function colours(){ C = {plane: col('--plane'), ink: col('--ink'), mute: col('--mute'), slow: col('--slow'), fast: col('--fast'), edge: col('--edge')}; }
+function mix(a, b, f){ const A = a.match(/\d+/g).map(Number), B = b.match(/\d+/g).map(Number); return `rgb(${A.slice(0,3).map((x,i) => Math.round(x + (B[i]-x)*f)).join(',')})`; }
+
+function fit(c){ const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1; c.width = r.width*dpr; c.height = r.height*dpr; return dpr; }
+let ramp = [];
+function draw(){
+  const dpr = fit(cv), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const s = Math.min(W / (LX0*1.25), H / BOXH);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = C.edge; g.fillRect(LX*s, 0, W - LX*s, H);           // region outside the gas
+  g.fillStyle = '#ffe600'; g.fillRect(LX*s, 0, 8*dpr, H);              // piston
+  g.fillStyle = '#111'; g.fillRect(LX*s + 8*dpr, H/2 - 2*dpr, W, 4*dpr); // piston rod
+  if (!ramp.length) for (let k = 0; k <= 10; k++) ramp.push(mix(C.slow, C.fast, k/10));
+  const vr = Math.sqrt(2*temp()), rr = Math.max(1.4*dpr, R*s);
+  for (let i = 0; i < N; i++) {
+    g.fillStyle = ramp[Math.min(10, Math.round(Math.hypot(vx[i], vy[i]) / (2.2*vr) * 10))];
+    g.beginPath(); g.arc(px[i]*s, py[i]*s, rr, 0, 6.2832); g.fill();
+  }
+}
+function drawHist(kT){
+  const dpr = fit(hv), g = hv.getContext('2d'), W = hv.width, H = hv.height, pad = 22*dpr;
+  g.clearRect(0, 0, W, H);
+  const bins = 36, vmax = 4*Math.sqrt(kT), bw = vmax/bins, h = new Array(bins).fill(0);
+  for (const v of speeds) { const b = Math.floor(v/bw); if (b < bins) h[b]++; }
+  const ymax = 1.3 * Math.exp(-0.5) / Math.sqrt(kT), sx = (W - 2*pad)/bins, Hp = H - pad - 8*dpr;
+  g.fillStyle = C.slow;
+  for (let b = 0; b < bins; b++) { const y = Math.min(1, h[b] / Math.max(1, speeds.length) / bw / ymax) * Hp; g.fillRect(pad + b*sx + 1, Hp + 8*dpr - y, sx - 2, y); }
+  g.strokeStyle = C.ink; g.lineWidth = 2*dpr; g.beginPath();
+  for (let k = 0; k <= 120; k++) { const v = vmax*k/120, f = v/kT*Math.exp(-v*v/(2*kT)); const X = pad + (W - 2*pad)*k/120, Y = Hp + 8*dpr - f/ymax*Hp; k ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+  g.stroke();
+  g.fillStyle = C.mute; g.font = `${12*dpr}px Hanken Grotesk, sans-serif`;
+  g.fillText('0', pad, H - 5*dpr); g.textAlign = 'right'; g.fillText(`speed ${vmax.toFixed(1)}`, W - pad, H - 5*dpr); g.textAlign = 'left';
+}
+
+const fmt = x => x < 0.01 ? x.toExponential(2) : x.toFixed(4);
+function gauges(){
+  const kT = temp(), A = area(), eta = N*Math.PI*R*R/A, P = pN ? pSum/pN : (pt ? imp/pt : 0), Pi = N*kT/A;
+  $('gP').textContent = P ? fmt(P) : '…'; $('gZ').textContent = P ? (P/Pi).toFixed(3) : '…';
+  $('gPi').textContent = fmt(Pi); $('gPh').textContent = fmt(hend(eta)*Pi);
+  $('gT').textContent = kT.toFixed(3); $('gE').textContent = eta.toFixed(3);
+  $('gS').textContent = entropy().toFixed(3); $('gW').textContent = work.toFixed(1);
+  $('state').textContent = `t = ${t.toFixed(0)}   ·   ${running ? (U ? (U < 0 ? 'compressing' : 'expanding') : 'running') : 'paused'}`;
+  drawHist(kT);
+}
+function labels(){ $('No').textContent = $('N').value; $('Ro').textContent = (+$('R').value).toFixed(1); $('To').textContent = (+$('T').value).toFixed(1); $('Uo').textContent = (+$('U').value).toFixed(2); $('So').textContent = $('S').value + '×'; }
+const resetAvg = () => { pSum = 0; pN = 0; };
+
+let win = 0, frame = 0;
+function loop(){
+  if (running) {
+    const dt = 0.03 / Math.sqrt(Math.max(0.2, temp())), n = +$('S').value;
+    for (let k = 0; k < n; k++) step(dt);
+    win += n*dt;
+    if (win >= 5) { const P = imp/pt; imp = 0; pt = 0; win = 0; if (U === 0) { pSum += P; pN++; } else resetAvg(); }
+    for (let i = 0; i < N; i += 2) speeds.push(Math.hypot(vx[i], vy[i]));
+    if (speeds.length > 30000) speeds.splice(0, speeds.length - 30000);
+  }
+  draw(); if (frame++ % 6 === 0) gauges();
+  requestAnimationFrame(loop);
+}
+
+$('play').onclick = () => { running = !running; $('play').textContent = running ? 'Pause' : 'Play'; };
+$('reset').onclick = build;
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { preset = b.dataset.p; document.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b)); build(); });
+$('heat').onclick = () => { setT(temp()*1.2); resetAvg(); speeds = []; };
+$('cool').onclick = () => { setT(temp()*0.8); resetAvg(); speeds = []; };
+['N','R','T'].forEach(id => { $(id).oninput = labels; $(id).onchange = build; });
+$('U').oninput = () => { U = +$('U').value; labels(); };
+$('S').oninput = labels;
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { colours(); ramp = []; });
+new MutationObserver(() => { colours(); ramp = []; }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+colours(); build(); loop();
+}
+</script>
+
+</html>

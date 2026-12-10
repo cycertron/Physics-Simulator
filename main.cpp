@@ -1,20 +1,26 @@
-﻿#include <SFML/Graphics.hpp>
+#include <SFML/Graphics.hpp>
 #include <iostream>
+#ifdef _WIN32
 #include <windows.h>
 #include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
+#endif
 #include "sidepanel.hpp"
 #include "imgui.h"
 #include "imgui-SFML.h"
 #include "shapes.hpp"
 #include "physics.hpp"
 #include "uidesign.hpp"
-#pragma comment(lib, "dwmapi.lib")
 
 void enableDarkTitleBar(sf::RenderWindow& window, bool dark)
 {
+#ifdef _WIN32
     HWND hwnd = static_cast<HWND>(window.getSystemHandle());
     BOOL useDark = dark ? TRUE : FALSE;
     ::DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
+#else
+    (void)window; (void)dark;  // dark title bar is a Windows-only cosmetic feature
+#endif
 }
 
 // Global variables
