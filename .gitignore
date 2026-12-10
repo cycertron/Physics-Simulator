@@ -372,3 +372,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# CMake build output and local logs
+build/
+thermal_log.csv
+.DS_Store

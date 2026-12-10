@@ -1,0 +1,16 @@
+E1 Maxwell fit: chi2 = 140.2 over 40 bins (samples are correlated, so chi2 is indicative only)
+E1 velocity entropy: final 2.8175, theory 2.8379, theory - Miller-Madow bias 2.8084
+E1 relaxation time (63%): t = 5.5, i.e. about 0.77 collisions per particle
+E2 linear fit P = a kT + b: a = 0.013814 (ideal N/A = 0.012754, Henderson Z N/A = 0.013843), b = 2.96e-05
+E2 effective Z = a A / N = 1.0831; ideal gas underestimates P by 7.8%, Henderson off by 0.15%
+E3 eta=0.02: Z_sim=1.047±0.020, Henderson=1.041, deviation +0.6%
+E3 eta=0.20: Z_sim=1.541±0.008, Henderson=1.570, deviation -1.9%
+E3 eta=0.30: Z_sim=1.979±0.008, Henderson=2.064, deviation -4.1%
+E3 eta=0.50: Z_sim=3.635±0.005, Henderson=4.125, deviation -11.9%
+E4 dS/Nk (t>1500) = 0.6860 (ln 2 = 0.6931); kT drift 0.0e+00 (Joule: dT = 0 for ideal gas)
+E5 u=-0.02: final T=4.507, excluded-area adiabat predicts 4.517 (-0.2%); -∫P dA = 1359 vs ΔKE = 1398 (-2.9%)
+E5 u=-0.2: final T=4.401, excluded-area adiabat predicts 4.315 (+2.0%); -∫P dA = 1305 vs ΔKE = 1349 (-3.3%)
+E5 u=-1.0: final T=6.042, excluded-area adiabat predicts 4.517 (+33.8%); -∫P dA = 1741 vs ΔKE = 1980 (-12.1%)
+E6 max |dE/E| over t=1000: 1.9e-15 after 153421 collisions
+E6 Z(dt) = 1.9856 + -0.906 dt  (first-order in dt); at dt=0.005 the step error is 0.23%; residual gap to Henderson -3.8%
+E6 pressure relative error scales as N^-0.24 (expected -0.25 since wall hits ∝ perimeter ∝ sqrt(N))
