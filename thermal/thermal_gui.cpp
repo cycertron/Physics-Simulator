@@ -102,7 +102,9 @@ int main() {
             for (int s = 0; s < st.stepsPerFrame; ++s) {
                 gas->step(st.dt);
                 // stop the piston at sensible limits
-                if (gas->width() < 30 * st.radius + 2 * st.radius * std::sqrt(st.N) || gas->width() > 600) {
+                // (close packing of disks is 0.907; past ~0.8 the overlap fix-up breaks and T blows up)
+                if (gas->width() < 30 * st.radius + 2 * st.radius * std::sqrt(st.N) || gas->width() > 600 ||
+                    (gas->pistonVelocity() < 0 && gas->packingFraction() > 0.8)) {
                     st.pistonSpeed = 0; gas->setPistonVelocity(0);
                 }
             }

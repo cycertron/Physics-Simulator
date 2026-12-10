@@ -14,6 +14,7 @@ Team: _Member 1_, _Member 2_, _Member 3_ (see [Contributions](#6-group-contribut
 3. the **entropy** increase $\Delta S = Nk_B\ln 2$ in a free (Joule) expansion, with no temperature change;
 4. the **adiabatic law** $TA^{\gamma-1} = \text{const}$ with $\gamma = 2$ in 2D, and the **first law** $\Delta U = W$;
 5. with numerical and statistical errors that are understood and bounded?
+6. and, when the simulation disagrees with theory, can we find out exactly why? (E7)
 
 **System.** $N$ identical hard disks (mass $m$, radius $r$) in a rectangular box of area $A = L_x L_y$ with hard walls. The right wall can move as a piston.
 
@@ -63,9 +64,34 @@ for each step of length dt:
 
 * **Why this conserves energy exactly.** For equal masses, swapping the normal components of velocity conserves both momentum and kinetic energy to round-off. The position correction does not touch velocities. Experiment E6a confirms this: $|\Delta E/E| < 2\times10^{-15}$ after 150,000 collisions.
 * **Where the approximation is.** Collisions are detected only at the end of each step, so pairs overlap slightly, and a few grazing collisions are resolved late. The error is first-order in $\Delta t$ (E6b) and is kept below 0.3% by choosing $\Delta t$ so that a typical disk moves less than 3% of its radius per step.
-* **Efficiency.** A uniform cell list makes each step $O(N)$. All six experiments, about $10^9$ particle-updates in total, run in under 3 minutes on one core.
+* **Efficiency.** A uniform cell list makes each step $O(N)$. E1–E6, about $10^9$ particle-updates in total, run in under 3 minutes on one core; E7 adds about 4 minutes.
 
-### 2.2 Measurements
+### 2.2 Exact event-driven engine (`EventDrivenGas`, used in E7)
+
+`thermal/edmd.hpp` / `edmd.cpp` is a second, independent engine with **no time step**. Between collisions each disk moves in a straight line, so the moment two disks touch can be solved exactly:
+
+$$|\Delta\mathbf r + \Delta\mathbf v\,t| = 2r \;\Rightarrow\; t = \frac{-b - \sqrt{b^2 - \Delta v^2(\Delta r^2 - 4r^2)}}{\Delta v^2},\qquad b = \Delta\mathbf r\cdot\Delta\mathbf v$$
+
+The program jumps straight from one collision to the next (Alder & Wainwright, 1959). Disks never overlap, there is no $\Delta t$ to converge, and energy and momentum are conserved to round-off ($3\times10^{-14}$ in `edmd_test`).
+
+```
+repeat:
+    find the disk whose next event (collision, wall, or re-check) is soonest
+    move every disk to that time
+    collision: swap the normal velocity components; add 2r·|Δv_n| to the virial sum
+    re-predict the disks involved, and any disk whose planned partner was one of them
+```
+
+It runs in two geometries:
+
+* **Walls**: the same box as `HardDiskGas`, with pressure from wall impulses.
+* **Periodic**: no walls at all; a disk leaving one side re-enters on the other. The gas is then a sample of the bulk. Pressure comes from the **collision virial** (Clausius' virial theorem for impulsive forces):
+  $$PA = KE + \frac{1}{2t}\sum_\text{collisions} 2r\,|\Delta v_n| \qquad\Rightarrow\qquad Z = 1 + \frac{\sum 2r|\Delta v_n|}{2\,KE\,t}$$
+  To keep the nearest-image rule exact, each disk is re-predicted before it travels a quarter of the box, so no pair can reach a closer periodic image unseen.
+
+Each event costs $O(N)$, which is fine for the $N = 500$ used here.
+
+### 2.3 Measurements
 
 | Observable | How it is measured |
 |---|---|
@@ -76,12 +102,14 @@ for each step of length dt:
 | Spatial entropy | $-\sum_i p_i \ln p_i$ over an 8 × 4 coarse-graining grid |
 | Work | Kinetic energy given to disks by the moving piston |
 
-### 2.3 Code map
+### 2.4 Code map
 
 | File | Role |
 |---|---|
-| `thermal/gas.hpp`, `gas.cpp` | Engine, measurements, theory functions |
-| `thermal/experiments.cpp` | Runs E1–E6 with varying parameters → `data/*.csv` |
+| `thermal/gas.hpp`, `gas.cpp` | Time-stepped engine, measurements, theory functions |
+| `thermal/edmd.hpp`, `edmd.cpp` | Exact event-driven engine, walls or periodic, virial pressure |
+| `thermal/edmd_test.cpp` | Self-checks: energy, momentum, no overlaps, dilute-gas EOS (`ctest`) |
+| `thermal/experiments.cpp` | Runs E1–E7 with varying parameters → `data/*.csv` |
 | `analysis/make_plots.py` | Figures and fitted numbers → `figures/` |
 | `thermal/thermal_gui.cpp` | **Thermal Lab** interactive app (SFML + ImGui) |
 | `main.cpp`, `physics.cpp`, … | Original mechanics sandbox (Box2D), now cross-platform |
@@ -120,7 +148,7 @@ $P$ is linear in $T$: the fit $P = a\,k_BT + b$ gives $a = 0.013814$ and an inte
 | 0.30 | 1.979 ± 0.008 | 2.064 | −4.1% |
 | 0.50 | 3.635 ± 0.005 | 4.125 | −11.9% |
 
-At low density all three models agree. The excluded-area (van der Waals) form is right to first order in $\eta$ but overshoots above $\eta \approx 0.15$, because it overcounts three-body overlaps. The simulation follows Henderson's form closely and falls below it at high density. Section 4 explains why.
+At low density all three models agree. The excluded-area (van der Waals) form is right to first order in $\eta$ but overshoots above $\eta \approx 0.15$, because it overcounts three-body overlaps. The simulation follows Henderson's form closely and falls below it at high density. E7 pins down why.
 
 ### E4 — Free (Joule) expansion
 
@@ -150,6 +178,27 @@ The piston compresses the gas from $A \approx 78{,}000$ to $20{,}000$.
 
 See Section 4.
 
+### E7 — Exact dynamics: where the high-density gap comes from
+
+E3 left an open question. At $\eta = 0.5$ the simulation's $Z$ is 12% below Henderson's, and two explanations were possible:
+
+* **(a) the time step.** Collisions detected late, and overlaps pushed apart by hand.
+* **(b) the walls.** Disks form layers against hard walls, so the bulk is less dense than $N/A$.
+
+E7 tests them separately. It re-measures the equation of state with the exact event-driven engine (no time step at all), once in the same walled box as E3 and once in a periodic box with no walls ($N = 500$, 10 blocks of $t = 100$ after melting the start lattice).
+
+![Event-driven EOS](figures/e7_event_driven_eos.png)
+
+| $\eta$ | Time-stepped, walls (E3) | Exact, walls | **Exact, periodic** | Henderson |
+|---|---|---|---|---|
+| 0.30 | 1.979 (−4.1%) | 1.985 (−3.8%) | **2.061 ± 0.002 (−0.1%)** | 2.064 |
+| 0.50 | 3.635 (−11.9%) | 3.646 (−11.6%) | **4.108 ± 0.005 (−0.4%)** | 4.125 |
+| 0.60 | — | — | **6.468 ± 0.005 (−1.0%)** | 6.531 |
+
+* **Exact dynamics in the walled box give the same low pressure as the time-stepped engine** (to 0.3%). So the time step was never the cause; the time-stepped engine was right all along.
+* **Remove the walls and the gap disappears.** For every density up to $\eta = 0.5$ the periodic result agrees with Henderson to better than 0.5%. The entire E3 discrepancy is the wall effect, hypothesis (b), which section 4.3 had proposed but could not prove.
+* Above $\eta \approx 0.55$ a small gap opens (−1% at 0.6, −2.4% at 0.65). This is near the hard-disk freezing transition ($\eta \approx 0.70$), where Henderson's simple formula is known to lose accuracy. Slow relaxation and finite $N$ also matter there, and this data alone cannot tell these apart.
+
 ---
 
 ## 4. Interpretation and error analysis
@@ -169,7 +218,7 @@ The ideal gas law assumes point particles. Disks of radius $r$ exclude an area $
 | Round-off in collisions | numerical | $< 2\times10^{-15}$ relative energy | E6a: flat at machine precision, no drift |
 | Time step (late collision detection) | numerical, systematic | $Z(\Delta t) = 1.986 - 0.91\,\Delta t$: 0.23% at $\Delta t = 0.005$ | E6b: first-order convergence, as expected for detection at fixed steps |
 | Pressure sampling | statistical | 0.3–3% | Block averages. Error $\propto N^{-0.24}$ at fixed run time (E6c), matching the predicted $N^{-1/4}$: wall hits scale with perimeter $\propto \sqrt{N}$ |
-| Finite box / wall layering | finite-size, systematic | −1.9% ($\eta=0.2$) to −12% ($\eta=0.5$) | At high density disks form ordered layers against hard walls. The wall region then holds more than its share of particles, so the bulk is less dense than $N/A$ and the measured $Z$ is lower. The gap persists as $\Delta t \to 0$ (−3.8% at $\eta = 0.3$), so it is not a time-step artefact. A larger $N$ or periodic boundaries with a virial pressure would reduce it. |
+| Finite box / wall layering | finite-size, systematic | −1.9% ($\eta=0.2$) to −12% ($\eta=0.5$) | At high density disks form ordered layers against hard walls. The wall region then holds more than its share of particles, so the bulk is less dense than $N/A$ and the measured $Z$ is lower. **Confirmed by E7:** exact event-driven dynamics in the same walled box reproduce the gap (−11.6% at $\eta = 0.5$), and a periodic box with the virial pressure removes it (−0.4%). |
 | Histogram entropy estimator | estimator bias | −0.030 $k_B$ (E1), −0.016 (E4) | Miller–Madow bias $(M-1)/2N$. The corrected values match theory. |
 | Pressure averaged over all walls (E5) | method | −3% slow, −12% fast | During compression the gas is denser near the piston than at the other walls. Averaging over all four walls underestimates the force on the piston, and this matters most when the piston is fast. |
 | $\chi^2$ for Maxwell fit | — | $\chi^2 = 140$ over 40 bins | Samples are taken from snapshots that are correlated in time, so the effective number of independent samples is smaller than the raw count. The fit is visually excellent, but formal $\chi^2$ overstates the significance. |
@@ -182,7 +231,7 @@ The model has no attraction, so there is no liquid–gas transition. It is 2D, s
 
 ## 5. How to run
 
-See [README.md](README.md). The interactive **Thermal Lab** reproduces every experiment live. Use "All same speed" for E1, "Free expansion" for E4, and the piston slider for E5. It can log to CSV.
+See [README.md](README.md) and the step-by-step [GUIDE.md](GUIDE.md). The interactive **Thermal Lab** reproduces every experiment live. Use "All same speed" for E1, "Free expansion" for E4, and the piston slider for E5. It can log to CSV.
 
 ---
 
@@ -202,3 +251,5 @@ _Fill in before submitting. The rubric grades equitable workload as shown in thi
 2. D. V. Schroeder, *An Introduction to Thermal Physics*, Ch. 1–3, 6 (Addison-Wesley, 2000).
 3. D. C. Rapaport, *The Art of Molecular Dynamics Simulation*, 2nd ed., Ch. 3 (Cambridge, 2004).
 4. G. A. Miller, "Note on the bias of information estimates" (1955), in *Information Theory in Psychology*.
+5. B. J. Alder and T. E. Wainwright, "Studies in molecular dynamics. I. General method," *J. Chem. Phys.* **31**, 459 (1959).
+6. J. J. Erpenbeck and W. W. Wood, "Molecular dynamics techniques for hard-core systems," in *Statistical Mechanics B*, ed. B. J. Berne (Plenum, 1977).

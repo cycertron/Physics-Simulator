@@ -205,6 +205,40 @@ summary.append(f"E6 Z(dt) = {p[1]:.4f} + {p[0]:.3f} dt  (first-order in dt); at 
                f"{100 * abs(p[0]) * 0.005 / p[1]:.2f}%; residual gap to Henderson {100 * (p[1] / dtc['Z_henderson'][0] - 1):+.1f}%")
 summary.append(f"E6 pressure relative error scales as N^{k:.2f} (expected -0.25 since wall hits ∝ perimeter ∝ sqrt(N))")
 
+# ---------------------------------------------------------------- E7 exact event-driven EOS
+e7 = load("e7_edmd_eos.csv")
+fig, axs = plt.subplots(1, 2, figsize=(12, 4.2))
+eta = np.linspace(0, e7["eta"].max() + 0.02, 200)
+axs[0].plot(eta, (1 + eta ** 2 / 8) / (1 - eta) ** 2, color=C3, label="Henderson hard-disk EOS")
+axs[0].plot(z["eta"], z["Z_sim"], "s", ms=5, color=C4, label="E3: time-stepped, walls")
+axs[0].plot(e7["eta"], e7["Z_walls"], "^", ms=5, color=C2, label="E7: exact event-driven, walls")
+axs[0].plot(e7["eta"], e7["Z_periodic"], "o", ms=5, color=C1, label="E7: exact event-driven, periodic (no walls)")
+axs[0].set(xlabel=r"Packing fraction $\eta = N\pi r^2/A$", ylabel=r"Compressibility $Z = PA/Nk_BT$",
+           title="Equation of state, three ways (N = 500)")
+axs[0].legend(loc="upper left")
+dev = lambda Z, e: 100 * (Z / ((1 + e ** 2 / 8) / (1 - e) ** 2) - 1)
+axs[1].axhline(0, color=C3, lw=1.5)
+axs[1].plot(z["eta"], dev(z["Z_sim"], z["eta"]), "s-", ms=5, lw=1, color=C4, label="time-stepped, walls")
+axs[1].plot(e7["eta"], dev(e7["Z_walls"], e7["eta"]), "^-", ms=5, lw=1, color=C2, label="exact, walls")
+axs[1].errorbar(e7["eta"], dev(e7["Z_periodic"], e7["eta"]), yerr=2 * 100 * e7["Z_periodic_err"] / e7["Z_henderson"],
+                fmt="o-", ms=5, lw=1, capsize=3, color=C1, label="exact, periodic (±2σ)")
+axs[1].set(xlabel=r"Packing fraction $\eta$", ylabel="Deviation from Henderson  [%]",
+           title="Walls, not the time step, cause the gap")
+axs[1].legend(loc="lower left")
+fig.suptitle("E7  Exact event-driven dynamics resolve the high-density discrepancy of E3", fontweight="bold")
+fig.tight_layout()
+save(fig, "e7_event_driven_eos.png")
+for target in (0.3, 0.5, 0.6):
+    i = int(np.argmin(abs(e7["eta"] - target)))
+    j = int(np.argmin(abs(z["eta"] - target)))
+    walls = (f", exact+walls {e7['Z_walls'][i]:.3f} ({dev(e7['Z_walls'][i], e7['eta'][i]):+.1f}%), "
+             f"time-stepped+walls {z['Z_sim'][j]:.3f} ({dev(z['Z_sim'][j], z['eta'][j]):+.1f}%)") if not np.isnan(e7["Z_walls"][i]) else ""
+    summary.append(f"E7 eta={e7['eta'][i]:.2f}: exact+periodic Z={e7['Z_periodic'][i]:.3f}±{e7['Z_periodic_err'][i]:.3f} "
+                   f"({dev(e7['Z_periodic'][i], e7['eta'][i]):+.2f}% vs Henderson {e7['Z_henderson'][i]:.3f}){walls}")
+ok = e7["eta"] <= 0.5 + 1e-9
+summary.append(f"E7 max |deviation| from Henderson for eta <= 0.5: periodic {np.abs(dev(e7['Z_periodic'][ok], e7['eta'][ok])).max():.2f}%, "
+               f"walls {np.abs(dev(e7['Z_walls'][ok], e7['eta'][ok])).max():.1f}%")
+
 with open(os.path.join(OUT, "summary.txt"), "w") as f:
     f.write("\n".join(summary) + "\n")
 print("\n".join(summary))

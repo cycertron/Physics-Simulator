@@ -49,6 +49,20 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--edge);vertical-align:top}
 th{font-weight:500;color:var(--mute)}
 td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.guide{margin-top:28px;border-top:1px solid var(--edge);padding-top:18px}
+.guide h2{font-weight:500;font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+.guide>p{color:var(--mute);margin:0 0 14px;max-width:68ch}
+.tries{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:0;padding:0;list-style:none;counter-reset:try}
+.tries li{border:1px solid var(--edge);border-radius:4px;padding:12px 14px;font-size:14px;counter-increment:try}
+.tries b{display:block;font-weight:500;font-size:16px;margin-bottom:4px}
+.tries b::before{content:counter(try) "  ";color:var(--mute)}
+.tries p{margin:0;color:var(--mute)}
+.tries em{font-style:normal;color:var(--ink);font-weight:500}
+dl.terms{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:14px;margin:18px 0 0}
+dl.terms dt{font-weight:500}
+dl.terms dd{margin:0;color:var(--mute)}
+@media(max-width:600px){dl.terms{grid-template-columns:1fr}dl.terms dd{margin-bottom:6px}}
+kbd{font:inherit;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 5px}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.g b{font-size:20px}}
 </style>
 
@@ -95,6 +109,26 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
     </div>
   </div>
 
+  <section class="guide">
+    <h2>Try these experiments</h2>
+    <p>Each one takes under a minute. Sim speed 10–20× makes the slow ones quicker; <kbd>Space</kbd> pauses.</p>
+    <ol class="tries">
+      <li><b>The gas law</b><p>Stay on <em>Equilibrium</em> and wait about 20 s. <em>Pressure, measured</em> settles on the hard-disk EOS, about 12% above the ideal gas value: the disks' own size raises the pressure. Press <em>Heat</em> and P rises in step with T.</p></li>
+      <li><b>Maxwell–Boltzmann from nothing</b><p>Press <em>All same speed</em>. Every disk starts at one speed, a single spike in the histogram. After a few collisions per disk the bars spread onto the curve. Nothing in the code knows that curve.</p></li>
+      <li><b>Entropy and the arrow of time</b><p>Press <em>Free expansion</em>. The gas starts in the left half, so entropy starts near ln 16 = 2.77. It climbs by ln 2 = 0.69 towards ln 32 = 3.47 and never comes back. Temperature does not change.</p></li>
+      <li><b>Squeeze it: the first law</b><p>Drag <em>Piston speed</em> to −0.2. The gas heats as it is compressed, and <em>Work by piston</em> equals N × (rise in kT): every unit of work becomes heat. At −0.8 the gas ends hotter than a slow squeeze to the same size, because fast compression is irreversible.</p></li>
+      <li><b>Crowding</b><p>Set <em>Disk radius</em> to 2.5 and <em>N</em> to 1000, then compress. Z climbs far above 1. The piston stops itself at η = 0.80, where the disks are nearly jammed; the tightest possible packing is 0.907.</p></li>
+    </ol>
+    <dl class="terms">
+      <dt>Pressure, measured</dt><dd>Momentum the disks deliver to the walls, per unit wall length per unit time. Averaged since the last change.</dd>
+      <dt>Z = PA / NkT</dt><dd>1 for an ideal gas of points. Above 1 means the disks' size pushes the pressure up.</dd>
+      <dt>Hard-disk EOS</dt><dd>Henderson's formula Z = (1 + η²/8)/(1 − η)², the accepted theory for a fluid of disks (valid below η ≈ 0.7, where disks freeze).</dd>
+      <dt>Packing fraction η</dt><dd>Fraction of the box covered by disks.</dd>
+      <dt>Entropy S/Nk</dt><dd>Split the box into 8 × 4 cells and count how evenly disks spread: −Σ p ln p. Fully even gives ln 32 = 3.47 (a little less with finite N).</dd>
+      <dt>Temperature kT</dt><dd>Average kinetic energy per disk (2D equipartition: KE = NkT).</dd>
+    </dl>
+  </section>
+
   <div class="results">
     <h2>What the full C++ experiments found</h2>
     <div class="scroll"><table>
@@ -105,8 +139,11 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
         <tr><td>Final T, slow adiabatic compression</td><td class="n">4.507</td><td class="n">4.517</td></tr>
         <tr><td>Velocity entropy after relaxation</td><td class="n">2.818</td><td class="n">2.808</td></tr>
         <tr><td>Energy error after 150,000 collisions</td><td class="n">2 × 10⁻¹⁵</td><td class="n">0</td></tr>
+        <tr><td>Z at η = 0.5, hard walls (both engines)</td><td class="n">3.64</td><td class="n">4.125 (−12%)</td></tr>
+        <tr><td>Z at η = 0.5, exact event-driven, no walls</td><td class="n">4.108 ± 0.005</td><td class="n">4.125 (−0.4%)</td></tr>
       </tbody>
     </table></div>
+    <p class="cap">The last two rows are experiment E7: an exact event-driven engine shows the 12% shortfall at high density comes from the walls, not the time step. Details in REPORT.md.</p>
   </div>
 </div>
 
@@ -115,14 +152,14 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 const $ = id => document.getElementById(id);
 const cv = $('cv'), hv = $('hv'), ch = $('chamber');
 const BOXH = 160;                 // chamber height in disk-radius units
-let N, R, LX, LX0, px, py, vx, vy, U = 0, t = 0, imp = 0, pt = 0, pSum = 0, pN = 0, work = 0, running = true, preset = 'maxwell';
+let N, R, LX, LX0, px, py, vx, vy, U = 0, t = 0, imp = 0, pt = 0, pSum = 0, pN = 0, pLast = 0, work = 0, running = true, preset = 'maxwell', note = '', noteUntil = 0;
 let speeds = [];
 
 function rng(seed){ let s = seed % 2147483647; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 
 function build(){
   N = +$('N').value; R = +$('R').value; const kT = +$('T').value;
-  LX0 = LX = BOXH * 1.6; U = 0; $('U').value = 0; t = 0; imp = 0; pt = 0; pSum = 0; pN = 0; work = 0; speeds = [];
+  LX0 = LX = BOXH * 1.6; U = 0; $('U').value = 0; t = 0; imp = 0; pt = 0; win = 0; pSum = 0; pN = 0; pLast = 0; work = 0; speeds = []; note = '';
   px = new Float64Array(N); py = new Float64Array(N); vx = new Float64Array(N); vy = new Float64Array(N);
   const r = rng(Date.now() % 100000 + 7), fill = preset === 'half' ? 0.5 : 1;
   const W = (LX - 2*R) * fill, H = BOXH - 2*R, sp = 2.05 * R;
@@ -151,8 +188,13 @@ const hend = e => (1 + e*e/8) / ((1 - e)**2);
 let head, next;
 function step(dt){
   for (let i = 0; i < N; i++) { px[i] += vx[i]*dt; py[i] += vy[i]*dt; }
+  // stop the piston before disks are crushed past what they can physically pack (close packing is 0.907)
+  const crushed = U < 0 && (LX < LX0 * 0.35 || N*Math.PI*R*R/area() > 0.8);
+  if (crushed || (U > 0 && LX > LX0 * 1.25)) {
+    note = crushed ? `piston stopped at η = ${(N*Math.PI*R*R/area()).toFixed(2)}` : 'piston stopped at full width';
+    noteUntil = performance.now() + 4000; U = 0; $('U').value = 0; labels();
+  }
   LX += U * dt;
-  if (LX < LX0 * 0.35 || LX > LX0 * 1.25) { U = 0; $('U').value = 0; labels(); }
   const xh = LX - R, yh = BOXH - R;
   for (let i = 0; i < N; i++) {
     if (px[i] < R) { px[i] = 2*R - px[i]; imp += 2*Math.abs(vx[i]); vx[i] = Math.abs(vx[i]); }
@@ -204,7 +246,7 @@ function draw(){
   g.clearRect(0, 0, W, H);
   g.fillStyle = C.edge; g.fillRect(LX*s, 0, W - LX*s, H);           // region outside the gas
   g.fillStyle = '#ffe600'; g.fillRect(LX*s, 0, 8*dpr, H);              // piston
-  g.fillStyle = '#111'; g.fillRect(LX*s + 8*dpr, H/2 - 2*dpr, W, 4*dpr); // piston rod
+  g.fillStyle = C.ink; g.fillRect(LX*s + 8*dpr, H/2 - 2*dpr, W, 4*dpr);  // piston rod
   if (!ramp.length) for (let k = 0; k <= 10; k++) ramp.push(mix(C.slow, C.fast, k/10));
   const vr = Math.sqrt(2*temp()), rr = Math.max(1.4*dpr, R*s);
   for (let i = 0; i < N; i++) {
@@ -229,16 +271,18 @@ function drawHist(kT){
 
 const fmt = x => x < 0.01 ? x.toExponential(2) : x.toFixed(4);
 function gauges(){
-  const kT = temp(), A = area(), eta = N*Math.PI*R*R/A, P = pN ? pSum/pN : (pt ? imp/pt : 0), Pi = N*kT/A;
+  const kT = temp(), A = area(), eta = N*Math.PI*R*R/A, P = pN ? pSum/pN : pLast, Pi = N*kT/A;
   $('gP').textContent = P ? fmt(P) : '…'; $('gZ').textContent = P ? (P/Pi).toFixed(3) : '…';
   $('gPi').textContent = fmt(Pi); $('gPh').textContent = fmt(hend(eta)*Pi);
   $('gT').textContent = kT.toFixed(3); $('gE').textContent = eta.toFixed(3);
   $('gS').textContent = entropy().toFixed(3); $('gW').textContent = work.toFixed(1);
-  $('state').textContent = `t = ${t.toFixed(0)}   ·   ${running ? (U ? (U < 0 ? 'compressing' : 'expanding') : 'running') : 'paused'}`;
+  const what = running ? (U ? (U < 0 ? 'compressing' : 'expanding') : 'running') : 'paused';
+  $('state').textContent = `t = ${t.toFixed(0)} · ${performance.now() < noteUntil ? note : what}`;
   drawHist(kT);
 }
 function labels(){ $('No').textContent = $('N').value; $('Ro').textContent = (+$('R').value).toFixed(1); $('To').textContent = (+$('T').value).toFixed(1); $('Uo').textContent = (+$('U').value).toFixed(2); $('So').textContent = $('S').value + '×'; }
 const resetAvg = () => { pSum = 0; pN = 0; };
+const restartPressure = () => { resetAvg(); pLast = 0; imp = 0; pt = 0; win = 0; };
 
 let win = 0, frame = 0;
 function loop(){
@@ -246,7 +290,7 @@ function loop(){
     const dt = 0.03 / Math.sqrt(Math.max(0.2, temp())), n = +$('S').value;
     for (let k = 0; k < n; k++) step(dt);
     win += n*dt;
-    if (win >= 5) { const P = imp/pt; imp = 0; pt = 0; win = 0; if (U === 0) { pSum += P; pN++; } else resetAvg(); }
+    if (win >= 5) { const P = imp/pt; imp = 0; pt = 0; win = 0; pLast = P; if (U === 0) { pSum += P; pN++; } else resetAvg(); }
     for (let i = 0; i < N; i += 2) speeds.push(Math.hypot(vx[i], vy[i]));
     if (speeds.length > 30000) speeds.splice(0, speeds.length - 30000);
   }
@@ -257,8 +301,9 @@ function loop(){
 $('play').onclick = () => { running = !running; $('play').textContent = running ? 'Pause' : 'Play'; };
 $('reset').onclick = build;
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { preset = b.dataset.p; document.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b)); build(); });
-$('heat').onclick = () => { setT(temp()*1.2); resetAvg(); speeds = []; };
-$('cool').onclick = () => { setT(temp()*0.8); resetAvg(); speeds = []; };
+$('heat').onclick = () => { setT(temp()*1.2); restartPressure(); speeds = []; };
+$('cool').onclick = () => { setT(temp()*0.8); restartPressure(); speeds = []; };
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); $('play').click(); } });
 ['N','R','T'].forEach(id => { $(id).oninput = labels; $(id).onchange = build; });
 $('U').oninput = () => { U = +$('U').value; labels(); };
 $('S').oninput = labels;

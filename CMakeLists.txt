@@ -8,13 +8,20 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # ---------------------------------------------------------------------------
-# 1. Custom thermal-physics engine (no external dependencies)
-add_library(thermal STATIC thermal/gas.cpp)
+# 1. Custom thermal-physics engines (no external dependencies):
+#    gas.cpp = time-stepped hard disks, edmd.cpp = exact event-driven hard disks
+add_library(thermal STATIC thermal/gas.cpp thermal/edmd.cpp)
 target_include_directories(thermal PUBLIC thermal)
 
 # 2. Headless experiment runner -> data/*.csv  (only needs a C++17 compiler)
 add_executable(thermal_experiments thermal/experiments.cpp)
 target_link_libraries(thermal_experiments PRIVATE thermal)
+
+# 3. Self-checks for the event-driven engine:  ctest --test-dir build
+enable_testing()
+add_executable(edmd_test thermal/edmd_test.cpp)
+target_link_libraries(edmd_test PRIVATE thermal)
+add_test(NAME edmd_test COMMAND edmd_test)
 
 # ---------------------------------------------------------------------------
 # GUI targets need SFML 2.5/2.6 (and Box2D 2.4 for the mechanics sandbox)
@@ -27,11 +34,11 @@ if(SFML_FOUND AND OpenGL_FOUND)
   target_include_directories(imgui_sfml PUBLIC imgui)
   target_link_libraries(imgui_sfml PUBLIC sfml-graphics sfml-window sfml-system OpenGL::GL)
 
-  # 3. Thermal Lab: interactive front end for the custom gas engine
+  # 4. Thermal Lab: interactive front end for the custom gas engine
   add_executable(thermal_lab thermal/thermal_gui.cpp)
   target_link_libraries(thermal_lab PRIVATE thermal imgui_sfml)
 
-  # 4. Original mechanics sandbox (Box2D)
+  # 5. Original mechanics sandbox (Box2D)
   find_package(box2d QUIET)
   find_library(BOX2D_LIB NAMES box2d)
   if(TARGET box2d::box2d OR BOX2D_LIB)

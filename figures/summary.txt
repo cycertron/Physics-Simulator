@@ -14,3 +14,7 @@ E5 u=-1.0: final T=6.042, excluded-area adiabat predicts 4.517 (+33.8%); -∫P d
 E6 max |dE/E| over t=1000: 1.9e-15 after 153421 collisions
 E6 Z(dt) = 1.9856 + -0.906 dt  (first-order in dt); at dt=0.005 the step error is 0.23%; residual gap to Henderson -3.8%
 E6 pressure relative error scales as N^-0.24 (expected -0.25 since wall hits ∝ perimeter ∝ sqrt(N))
+E7 eta=0.30: exact+periodic Z=2.061±0.002 (-0.12% vs Henderson 2.064), exact+walls 1.985 (-3.8%), time-stepped+walls 1.979 (-4.1%)
+E7 eta=0.50: exact+periodic Z=4.108±0.005 (-0.42% vs Henderson 4.125), exact+walls 3.646 (-11.6%), time-stepped+walls 3.635 (-11.9%)
+E7 eta=0.60: exact+periodic Z=6.468±0.005 (-0.97% vs Henderson 6.531)
+E7 max |deviation| from Henderson for eta <= 0.5: periodic 0.42%, walls 11.6%

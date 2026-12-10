@@ -11,12 +11,14 @@
  *   E4  Free (Joule) expansion: coarse-grained entropy rises by N k ln 2, temperature unchanged
  *   E5  Adiabatic compression with a moving piston: T A = const (gamma = 2 in 2D), first law
  *   E6  Numerical error: energy conservation and time-step convergence of Z
+ *   E7  Exact event-driven dynamics (edmd.hpp): where does the high-density gap in E3 come from?
  *
- * Usage:  thermal_experiments [output_dir=data] [all|e1|e2|e3|e4|e5|e6]
+ * Usage:  thermal_experiments [output_dir=data] [all|e1|e2|e3|e4|e5|e6|e7]
  *
  * Build:  see CMakeLists.txt (target thermal_experiments), or
- *         g++ -O2 -std=c++17 thermal/gas.cpp thermal/experiments.cpp -o thermal_experiments
+ *         g++ -O2 -std=c++17 thermal/gas.cpp thermal/edmd.cpp thermal/experiments.cpp -o thermal_experiments
  */
+#include "edmd.hpp"
 #include "gas.hpp"
 
 #include <cmath>
@@ -230,6 +232,52 @@ static void e6_errors(const std::string& dir) {
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// E7: the same equation of state as E3, but with exact event-driven dynamics (no time step,
+// no overlaps), in two geometries: the walled box of E3, and a periodic box (no walls) with
+// the virial pressure. Separates the two candidate causes of E3's high-density gap.
+static void measureZ(EventDrivenGas& g, double total, int nBlocks, double& mean, double& sem) {
+    std::vector<double> blocks;
+    for (int b = 0; b < nBlocks; ++b) {
+        g.resetMeasurements();
+        g.advanceTo(g.time() + total / nBlocks);
+        blocks.push_back(g.compressibility());
+    }
+    mean = 0;
+    for (double x : blocks) mean += x;
+    mean /= nBlocks;
+    double var = 0;
+    for (double x : blocks) var += (x - mean) * (x - mean);
+    sem = std::sqrt(var / (nBlocks - 1) / nBlocks);
+}
+
+static void e7_event_driven(const std::string& dir) {
+    std::puts("E7: event-driven equation of state ...");
+    FILE* f = openCsv(dir, "e7_edmd_eos.csv", "eta,Z_periodic,Z_periodic_err,Z_walls,Z_walls_err,Z_henderson,collisions_per_disk_per_time");
+    for (double eta : {0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65}) {
+        GasParams p; p.N = 500; p.kT = 1.0; p.seed = 700 + static_cast<unsigned>(eta * 100);
+        p.Lx = p.Ly = std::sqrt(p.N * PI / eta);                  // periodic: eta w.r.t. the full area
+        EventDrivenGas per(p, Boundary::Periodic);
+        per.advanceTo(100);                                        // melt the initial lattice
+        const long long c0 = per.collisionCount();
+        double Zp, ep;
+        measureZ(per, 1000, 10, Zp, ep);
+        const double rate = 2.0 * (per.collisionCount() - c0) / (p.N * 1000.0);
+
+        double Zw = NAN, ew = NAN;
+        if (eta <= 0.5 + 1e-9) {                                   // same box and convention as E3
+            p.Lx = p.Ly = sideForEta(p.N, eta);
+            EventDrivenGas wall(p, Boundary::Walls);
+            wall.advanceTo(100);
+            measureZ(wall, 1000, 10, Zw, ew);
+        }
+        std::fprintf(f, "%.4f,%.6f,%.6f,%.6f,%.6f,%.6f,%.4f\n", eta, Zp, ep, Zw, ew, hendersonZ(eta), rate);
+        std::fflush(f);
+    }
+    std::fclose(f);
+}
+
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "data";
     std::filesystem::create_directories(dir);
@@ -240,6 +288,7 @@ int main(int argc, char** argv) {
     if (only == "all" || only == "e4") e4_free_expansion(dir);
     if (only == "all" || only == "e5") e5_adiabatic(dir);
     if (only == "all" || only == "e6") e6_errors(dir);
+    if (only == "all" || only == "e7") e7_event_driven(dir);
     std::printf("All experiments written to %s/\n", dir.c_str());
     return 0;
 }
