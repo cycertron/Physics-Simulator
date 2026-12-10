@@ -239,11 +239,11 @@ See [README.md](README.md) and the step-by-step [GUIDE.md](GUIDE.md). The intera
 
 _Fill in before submitting. The rubric grades equitable workload as shown in this table **and** in the Git history, so each member should commit their own part._
 
-| Member | Contribution |
-|---|---|
-| _Member 1_ | e.g. hard-disk engine (`gas.cpp`), collision algorithm, energy-conservation tests |
-| _Member 2_ | e.g. experiment design (`experiments.cpp`), E2/E3/E5, error analysis |
-| _Member 3_ | e.g. Thermal Lab GUI, plots (`make_plots.py`), report writing, E1/E4 |
+| Members and Contribution |
+|------|
+| Diwash Lamichanne |
+| Saharsha Raj Pandey |
+| Suman Dangal |
 
 ## References
 
